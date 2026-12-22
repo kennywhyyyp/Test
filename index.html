@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>วิเคราะห์หมากรุก – Stockfish 19</title>
+<style>
+:root{--bg:#262421;--panel:#312e2b;--line:#454240;--tx:#f1efe9;--mut:#a9a49a;--ac:#81b64c;--lt:#eeeed2;--dk:#769656;--bs:min(100vw - 28px,76vh,640px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Noto Sans Thai","Sarabun","Leelawadee UI",Thonburi,system-ui,sans-serif}
+button,select,textarea{font:inherit;color:inherit}
+header{padding:12px 14px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}h1{font-size:18px;margin:0}header small{color:var(--mut)}
+.wrap{display:grid;gap:14px;padding:0 14px 20px;max-width:1180px;margin:auto;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.wrap{grid-template-columns:auto minmax(320px,1fr)}}
+.pl{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 4px;width:var(--bs);margin-left:auto}
+.pl b{font-weight:600}.pl em{font-style:normal;color:var(--mut);margin-left:6px}.clk{font:600 15px ui-monospace,monospace;background:#1f1d1b;border-radius:4px;padding:1px 8px}
+.bw{display:flex;gap:6px;flex-direction:column}
+@media(min-width:900px){.bw{flex-direction:row}}
+.bar{position:relative;background:#403d39;border-radius:3px;overflow:hidden;height:14px;width:var(--bs)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:var(--w,50%);background:#f0efe9;transition:width .3s}
+.bar.fl i{left:auto;right:0}.bar span{display:none}
+@media(min-width:900px){.bar{width:22px;height:var(--bs)}.bar i{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--w,50%);transition:height .3s}
+.bar.fl i{top:0;bottom:auto}.bar span{display:block;position:absolute;left:0;right:0;text-align:center;font:600 10px/1 system-ui;bottom:3px}.bar span.top{top:3px;bottom:auto}}
+.board{position:relative;width:var(--bs);height:var(--bs);display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:calc(var(--bs)/8*.8);line-height:1}
+.sq.l{background:var(--lt);color:var(--dk)}.sq.d{background:var(--dk);color:var(--lt)}
+.sq.lm::after{content:"";position:absolute;inset:0;background:rgba(255,255,51,.45)}
+.sq.ck::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,0,0,.9) 0,rgba(231,0,0,.7) 25%,rgba(169,0,0,0) 89%)}
+.pc{position:relative;z-index:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",sans-serif}
+.pc.w{color:#fff;text-shadow:0 1px 0 #000,0 -1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 2px 3px rgba(0,0,0,.3)}.pc.b{color:#1d1b19;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.co{position:absolute;z-index:2;font:700 calc(var(--bs)/8*.19)/1 system-ui}.co.r{top:3%;left:5%}.co.f{bottom:3%;right:5%}
+.bd{position:absolute;z-index:3;top:-2%;right:-2%;width:34%;height:34%;border-radius:50%;display:grid;place-items:center;font:700 calc(var(--bs)/8*.17)/1 system-ui;color:#fff;border:2px solid #fff}
+svg.ar{position:absolute;inset:0;z-index:4;pointer-events:none;width:100%;height:100%}
+.ctl{display:flex;gap:8px;width:var(--bs);margin-left:auto;margin-top:8px}
+.ctl button,.btn{min-height:44px;min-width:44px;border:0;border-radius:6px;background:#3d3a37;cursor:pointer;font-size:18px}.ctl button{flex:1}
+.btn{font-size:15px;padding:0 16px}.btn.go{background:var(--ac);color:#10200a;font-weight:700}button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.card{background:var(--panel);border-radius:8px;padding:12px}.card+.card{margin-top:12px}
+textarea{width:100%;min-height:96px;background:#211f1d;border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}select{background:#3d3a37;border:0;border-radius:6px;min-height:44px;padding:0 8px}
+.mut{color:var(--mut);font-size:13px}.err{color:#ff8a7a}progress{width:100%;accent-color:var(--ac)}
+#big{font-size:22px;font-weight:700}#ml{display:grid;grid-template-columns:38px 1fr 1fr;max-height:260px;overflow:auto;gap:2px}
+#ml .n{color:var(--mut);padding:6px 4px}#ml button{background:none;border:0;text-align:left;padding:6px;border-radius:4px;cursor:pointer;display:flex;justify-content:space-between;gap:4px}
+#ml button.on{background:#4b4845}.tag{font-size:12px;font-weight:700}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mut)}footer{padding:0 14px 24px;max-width:1180px;margin:auto;color:var(--mut);font-size:12px}
+</style></head><body>
+<header><h1>วิเคราะห์หมากรุกสากล</h1><small id="eng">เอนจิน: ยังไม่โหลด</small></header>
+<div class="wrap">
+ <section>
+  <div class="pl" id="pt"></div>
+  <div class="bw"><div class="bar" id="bar"><i></i><span id="bl"></span></div><div class="board" id="bd"></div></div>
+  <div class="pl" id="pb"></div>
+  <div class="ctl" role="group" aria-label="ควบคุมกระดาน">
+   <button data-a="0" aria-label="ไปท่าเริ่มต้น">⏮</button><button data-a="-1" aria-label="ย้อนหนึ่งท่า">◀</button>
+   <button data-a="1" aria-label="ไปท่าถัดไป">▶</button><button data-a="9" aria-label="ไปท้ายเกม">⏭</button><button id="fl" aria-label="กลับด้านกระดาน">⇅</button></div>
+ </section>
+ <section>
+  <div class="card"><label for="pgn"><b>วางเกมจาก Chess.com</b> (PGN หรือรายการท่า)</label>
+   <textarea id="pgn" placeholder="1. e4 e5 2. Nf3 Nc6 ..."></textarea>
+   <div class="row"><button class="btn go" id="run">วิเคราะห์</button><button class="btn" id="stop">ยกเลิก</button>
+    <select id="depth" aria-label="ความลึก"><option value="10">เร็ว</option><option value="14" selected>ปกติ</option><option value="18">ลึก</option></select>
+    <button class="btn" id="demo">เกมตัวอย่าง</button></div>
+   <progress id="pr" value="0" max="1" hidden></progress><div id="st" class="mut" role="status"></div>
+   <details><summary>คัดลอก PGN จาก Chess.com ยังไงดี</summary><p class="mut">เปิดเกมที่เล่นจบ แล้วกดแชร์ (Share) เลือกแท็บ PGN แล้วคัดลอก ชื่อเมนูอาจเปลี่ยนตามเวอร์ชัน การวิเคราะห์ทำในเครื่องคุณทั้งหมด ไม่มีการส่งเกมออกไปไหน</p></details></div>
+  <div class="card"><div id="big">–</div><div id="info" class="mut">วางเกมแล้วกดวิเคราะห์</div><div id="sum" class="mut"></div></div>
+  <div class="card"><div id="ml" aria-label="รายการท่า"></div>
+   <details><summary>ศัพท์หมากรุก</summary><p class="mut">K ราชา (King) · Q ราชินี (Queen) · R เรือ (Rook) · B บิชอป (Bishop) · N ม้า (Knight) · ไม่มีตัวอักษร = เบี้ย (Pawn) · x กิน · + รุก · # รุกจน · O-O ปราสาทฝั่งราชา · O-O-O ปราสาทฝั่งราชินี · =Q เลื่อนขั้น</p></details></div>
+ </section>
+</div>
+<footer>เว็บนี้ไม่เกี่ยวข้องกับ Chess.com · เอนจิน Stockfish (GPL-3.0) ผ่าน stockfish.js รุ่น lite ที่รันในเบราว์เซอร์ จึงอ่อนกว่า Stockfish 19 เต็มบนคอมพิวเตอร์ · ระดับท่าเป็นเกณฑ์ของแอปนี้ ไม่ใช่ของ Chess.com</footer>
+<script type="module">
+import {parsePgn,legal,inCheck,san,make,uci,sq} from './rules.js';
+const $=s=>document.querySelector(s),GL={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
+// เกณฑ์ระดับท่า (เสียโอกาสชนะ % ของผู้เดิน) — เกณฑ์ของแอปนี้เอง แก้ได้
+const CLS=[[2,'ดีมาก','#96bc4b','!'],[5,'ดี','#81b64c','✓'],[10,'ไม่แม่นยำ','#f7c631','?!'],[20,'พลาด','#e58f2a','?'],[1e9,'พลาดร้ายแรง','#ca3431','??']];
+const BEST=[0,'ท่าที่ดีที่สุด','#749bbf','★'];
+let G=null,cur=0,flip=false,ev=[],run=0,E=null,inflight=null,Cl=[];
+const wp=e=>{const c=e.k==='mate'?(e.v>0?1:-1)*1e4:e.v;return 50+50*(2/(1+Math.exp(-0.00368208*c))-1)}; // สูตร win% ที่ Lichess เผยแพร่ (ตรวจแหล่งก่อนใช้จริง)
+const say=(t,bad)=>{$('#st').textContent=t;$('#st').className=bad?'err':'mut'};
+const lbl=e=>e.k==='mate'?(e.v>0?'M':'-M')+Math.abs(e.v):(e.v>=0?'+':'')+(e.v/100).toFixed(1);
+const desc=e=>{if(e.k==='mate')return`${e.v>0?'ขาว':'ดำ'}ชนะใน ${Math.abs(e.v)} ท่า`;if(e.term)return`${e.v>0?'ขาว':'ดำ'}รุกจนชนะ`;const a=Math.abs(e.v);return a<30?'สูสี':`${e.v>0?'ขาว':'ดำ'}${a<100?'ได้เปรียบเล็กน้อย':a<300?'ได้เปรียบ':'ได้เปรียบมาก'}`};
+function pvSan(p,pv){const o=[];for(const u of pv.slice(0,6)){const L=legal(p),m=L.find(y=>uci(y)===u);if(!m)break;o.push(san(p,m,L));p=make(p,m)}return o.join(' ')}
+// ---------- กระดาน ----------
+function render(){const p=G?G.pos[cur]:null,b=$('#bd');b.innerHTML='';
+ const start='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'.split('/'),bb=p?p.b:null;
+ const lm=G&&cur>0?G.moves[cur-1].m:null,ck=p&&inCheck(p)?p.b.indexOf(p.t==='w'?'K':'k'):-1;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const i=flip?(7-r)*8+7-c:r*8+c,x=bb?bb[i]:(i<8?start[0][i&7]:i<16?'p':i>=48&&i<56?'P':i>=56?start[0][i&7].toUpperCase():null);
+  const d=document.createElement('div');d.className='sq '+(((i&7)+(7-(i>>3)))%2===0?'d':'l')+(lm&&(i===lm.f||i===lm.t)?' lm':'')+(i===ck?' ck':'');
+  if(x)d.innerHTML=`<span class="pc ${x===x.toUpperCase()?'w':'b'}">${GL[x.toUpperCase()]}\uFE0E</span>`;
+  if(c===0)d.insertAdjacentHTML('beforeend',`<span class="co r">${8-(i>>3)}</span>`);
+  if(r===7)d.insertAdjacentHTML('beforeend',`<span class="co f">${'abcdefgh'[i&7]}</span>`);
+  if(lm&&i===lm.t&&Cl[cur]){const k=Cl[cur];d.insertAdjacentHTML('beforeend',`<span class="bd" style="background:${k[2]}" title="${k[1]}">${k[3]}</span>`)}
+  b.appendChild(d)}
+ const e=ev[cur],X=i=>(flip?7-(i&7):i&7)+.5,Y=i=>(flip?7-(i>>3):i>>3)+.5;
+ if(e&&e.best&&e.best.length>=4&&cur<G.moves.length){const f=e.best.slice(0,2),t=e.best.slice(2,4),a=[X(idx(f)),Y(idx(f))],z=[X(idx(t)),Y(idx(t))],L=Math.hypot(z[0]-a[0],z[1]-a[1]);
+  b.insertAdjacentHTML('beforeend',`<svg class="ar" viewBox="0 0 8 8"><defs><marker id="h" markerWidth="3.2" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0,0L3.2,2L0,4z" fill="#81b64c"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${z[0]-(z[0]-a[0])/L*.35}" y2="${z[1]-(z[1]-a[1])/L*.35}" stroke="#81b64c" stroke-opacity=".85" stroke-width=".17" marker-end="url(#h)"/></svg>`)}
+ const bar=$('#bar'),w=e?wp(e):50;bar.className='bar'+(flip?' fl':'');bar.style.setProperty('--w',w+'%');
+ const bl=$('#bl');bl.textContent=e?lbl(e):'';const wh=w>=50;bl.className=wh!==flip?'':'top';bl.style.color=wh?'#262421':'#f0efe9';
+ const H=G?G.H:{},names={w:[H.White||'ขาว',H.WhiteElo],b:[H.Black||'ดำ',H.BlackElo]};
+ const clk=s=>{if(!G)return'';for(let k=cur;k>0;k--)if(G.pos[k-1].t===s&&G.moves[k-1].clk)return G.moves[k-1].clk.replace(/\.\d+$/,'');return''};
+ const pl=s=>`<span><b>${names[s][0]}</b>${names[s][1]?`<em>(${names[s][1]})</em>`:''}</span>${clk(s)?`<span class="clk">${clk(s)}</span>`:''}`;
+ $('#pt').innerHTML=pl(flip?'w':'b');$('#pb').innerHTML=pl(flip?'b':'w');
+ // ข้อมูลตำแหน่ง
+ if(G){$('#big').textContent=e?lbl(e):'–';let t=e?desc(e):'รอผลวิเคราะห์…';
+  if(e&&e.best&&e.best!=='(none)'&&cur<G.moves.length){const L=legal(p),m=L.find(y=>uci(y)===e.best);if(m)t+=` · เอนจินแนะนำ ${san(p,m,L)}${e.pv&&e.pv.length>1?' (แนวต่อ '+pvSan(p,e.pv)+')':''}`}
+  if(cur>0&&Cl[cur]){const k=Cl[cur];t=`${G.moves[cur-1].san}: ${k[1]}${k[4]!=null?` (เสียโอกาสชนะ ${k[4].toFixed(0)}%)`:''} · `+t}$('#info').textContent=t}
+ document.querySelectorAll('#ml button').forEach(x=>x.classList.toggle('on',+x.dataset.i===cur));
+ const on=document.querySelector('#ml button.on');on&&on.scrollIntoView({block:'nearest'})}
+const idx=s=>(8-+s[1])*8+'abcdefgh'.indexOf(s[0]);
+function list(){const m=$('#ml');m.innerHTML='';G.moves.forEach((x,k)=>{if(k%2===0)m.insertAdjacentHTML('beforeend',`<div class="n">${k/2+1}.</div>`);
+  const b=document.createElement('button');b.dataset.i=k+1;b.innerHTML=`<span>${x.san}</span><span class="tag"></span>`;b.onclick=()=>{cur=k+1;render()};m.appendChild(b)});
+ if(G.moves.length%2)m.insertAdjacentHTML('beforeend','<div></div>')}
+function tag(i){const k=Cl[i],b=document.querySelector(`#ml button[data-i="${i}"] .tag`);if(k&&b){b.textContent=k[3];b.style.color=k[2];b.title=k[1]}}
+// ---------- เอนจิน ----------
+async function initEngine(){const r=await fetch('engine/manifest.json');if(!r.ok)throw new Error('ไม่พบไฟล์เอนจิน (engine/manifest.json) ถ้ารันในเครื่องให้รัน node scripts/copy-engine.mjs ก่อน');
+ const man=await r.json(),w=new Worker(man.js),subs=new Set(),X={w,subs,name:'',send:s=>w.postMessage(s)};
+ w.onmessage=e=>{const l=typeof e.data==='string'?e.data:String(e.data&&e.data.data!=null?e.data.data:'');if(l.startsWith('id name'))X.name=l.slice(8);subs.forEach(f=>f(l))};
+ w.onerror=()=>subs.forEach(f=>f('__error'));
+ const wait=re=>new Promise((ok,no)=>{const f=l=>{if(l==='__error'){subs.delete(f);no(new Error('Worker ทำงานไม่ได้ (โหลดไฟล์เอนจิน/wasm ไม่สำเร็จ)'))}else if(re.test(l)){subs.delete(f);ok()}};subs.add(f)});
+ const a=wait(/^uciok/);X.send('uci');await a;const b=wait(/^readyok/);X.send('isready');await b;return X}
+const go=(X,fen,d)=>new Promise((ok,no)=>{let last=null;const f=l=>{if(l==='__error'){X.subs.delete(f);no(new Error('Worker ทำงานไม่ได้'))}
+ else if(l.startsWith('info')&&/ score /.test(l)&&!/ multipv (?!1\b)/.test(l)){const s=/score (cp|mate) (-?\d+)/.exec(l),p=/ pv (.+)$/.exec(l);if(s)last={k:s[1],v:+s[2],pv:p?p[1].trim().split(' '):[]}}
+ else if(l.startsWith('bestmove')){X.subs.delete(f);ok({...last,best:l.split(' ')[1]})}};X.subs.add(f);X.send('position fen '+fen);X.send('go depth '+d)});
+async function evalPos(i,d){const p=G.pos[i],L=legal(p);
+ if(!L.length)return inCheck(p)?{k:'cp',v:p.t==='w'?-1e4:1e4,term:1,pv:[]}:{k:'cp',v:0,term:1,pv:[]};
+ const r=await go(E,require_fen(p),d);if(!r.k)throw new Error('เอนจินไม่ส่งคะแนนกลับมา');return{...r,v:p.t==='w'?r.v:-r.v}}
+import {toFen} from './rules.js';const require_fen=toFen;
+function classify(i){const e0=ev[i-1],e1=ev[i],mv=G.moves[i-1],w=G.pos[i-1].t==='w',f=e=>w?wp(e):100-wp(e),drop=Math.max(0,f(e0)-f(e1));
+ if(mv.uci===e0.best){Cl[i]=[...BEST,drop];return}const c=CLS.find(x=>drop<x[0]);Cl[i]=[...c.slice(0,4),drop]}
+async function analyze(){const id=++run;if(inflight){E.send('stop');await inflight.catch(()=>{})}
+ if(id!==run)return;const d=+$('#depth').value;
+ try{if(!E){say('กำลังโหลด Stockfish…');E=await initEngine();$('#eng').textContent='เอนจิน: '+(E.name||'ไม่ทราบชื่อ')+' (รุ่น lite ในเบราว์เซอร์)'}}
+ catch(e){say(e.message,1);return}
+ ev=[];Cl=[];const n=G.pos.length,pr=$('#pr');pr.hidden=false;pr.max=n;
+ try{for(let i=0;i<n;i++){if(id!==run)return;const pm=evalPos(i,d);inflight=pm;ev[i]=await pm;inflight=null;if(id!==run)return;
+   pr.value=i+1;say(`วิเคราะห์แล้ว ${i+1}/${n} ตำแหน่ง`);if(i>0){classify(i);tag(i)}if(i===cur||i===cur+1)render()}}
+ catch(e){inflight=null;say('วิเคราะห์ไม่สำเร็จ: '+e.message,1);pr.hidden=true;return}
+ pr.hidden=true;say('วิเคราะห์เสร็จแล้ว');const c={w:{},b:{}};G.moves.forEach((m,k)=>{const s=G.pos[k].t,t=Cl[k+1][1];c[s][t]=(c[s][t]||0)+1});
+ const f=s=>Object.entries(c[s]).map(([a,b])=>a+' '+b).join(', ')||'-';$('#sum').textContent=`สรุป — ขาว: ${f('w')} | ดำ: ${f('b')}`;render()}
+// ---------- ปุ่ม ----------
+$('#run').onclick=()=>{try{G=parsePgn($('#pgn').value);if(!G.moves.length)throw new Error('ไม่พบท่าเดินในข้อความที่วาง');}catch(e){say(e.message,1);return}
+ cur=0;ev=[];Cl=[];$('#sum').textContent='';list();render();analyze()};
+$('#stop').onclick=()=>{run++;if(E&&inflight)E.send('stop');$('#pr').hidden=true;say('ยกเลิกแล้ว')};
+$('#demo').onclick=()=>{$('#pgn').value='[Event "ตัวอย่าง (ข้อมูลสังเคราะห์)"]\n[White "ขาว"]\n[Black "ดำ"]\n\n1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:03:00]} 2. Bc4 {[%clk 0:02:58]} 2... Nc6 {[%clk 0:02:57]} 3. Qh5 {[%clk 0:02:55]} 3... Nf6?? {[%clk 0:02:50]} 4. Qxf7# {[%clk 0:02:49]} 1-0'};
+$('#fl').onclick=()=>{flip=!flip;render()};
+const nav=a=>{if(!G)return;cur=a===0?0:a===9?G.moves.length:Math.max(0,Math.min(G.moves.length,cur+a));render()};
+document.querySelectorAll('.ctl [data-a]').forEach(b=>b.onclick=()=>nav(+b.dataset.a));
+addEventListener('keydown',e=>{if(/TEXTAREA|SELECT/.test(e.target.tagName))return;({ArrowLeft:-1,ArrowRight:1,Home:0,End:9})[e.key]!==undefined&&(e.preventDefault(),nav(({ArrowLeft:-1,ArrowRight:1,Home:0,End:9})[e.key]))});
+render();
+</script></body></html>
